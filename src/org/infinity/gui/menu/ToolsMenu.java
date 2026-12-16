@@ -42,6 +42,7 @@ import org.infinity.gui.MassExporter;
 import org.infinity.gui.SplProtFrame;
 import org.infinity.gui.converter.bam.ConvertToBam;
 import org.infinity.gui.converter.bmp.ConvertToBmp;
+import org.infinity.gui.converter.creanim.CreatureAnimationEditor;
 import org.infinity.gui.converter.mos.ConvertToMos;
 import org.infinity.gui.converter.pvrz.ConvertToPvrz;
 import org.infinity.gui.converter.tis.ConvertToTis;
@@ -50,6 +51,7 @@ import org.infinity.icon.Icons;
 import org.infinity.resource.Profile;
 import org.infinity.resource.ResourceFactory;
 import org.infinity.resource.cre.browser.CreatureBrowser;
+import org.infinity.resource.cre.editor.EditorSupport;
 
 /**
  * Handles Game menu items for the {@link BrowserMenuBar}.
@@ -87,6 +89,7 @@ public class ToolsMenu extends JMenu implements BrowserSubMenu, ActionListener {
   private final JMenuItem toolCheckEffectsIndex;
   private final JMenuItem toolCheckEffectIsValid;
 
+  private final JMenuItem toolConvCreatureEditor;
   private final JMenuItem toolConvImageToBam;
   private final JMenuItem toolConvImageToBmp;
   private final JMenuItem toolConvImageToMos;
@@ -211,6 +214,11 @@ public class ToolsMenu extends JMenu implements BrowserSubMenu, ActionListener {
     convertMenu.setMnemonic('v');
     add(convertMenu);
 
+    toolConvCreatureEditor = BrowserMenuBar.makeMenuItem("Creature Animation Editor...", KeyEvent.VK_E,
+        Icons.ICON_APPLICATION_16.getIcon(), -1, this);
+    toolConvCreatureEditor.setEnabled(false);
+    convertMenu.add(toolConvCreatureEditor);
+
     toolConvImageToBam = BrowserMenuBar.makeMenuItem("BAM Converter...", KeyEvent.VK_B,
         Icons.ICON_APPLICATION_16.getIcon(), -1, this);
     convertMenu.add(toolConvImageToBam);
@@ -303,6 +311,11 @@ public class ToolsMenu extends JMenu implements BrowserSubMenu, ActionListener {
 
   public void gameLoaded() {
     toolSplProtEncoder.setEnabled(Profile.isEnhancedEdition() && ResourceFactory.resourceExists("SPLPROT.2DA"));
+    final boolean editorSupported = EditorSupport.isSupported();
+    toolConvCreatureEditor.setEnabled(editorSupported);
+    toolConvCreatureEditor.setToolTipText(editorSupported ? null
+        : "Requires Baldur's Gate: EE, Siege of Dragonspear, Baldur's Gate II: EE, Icewind Dale: EE or "
+            + "Baldur's Gate - Enhanced Edition Trilogy");
   }
 
   public JMenuItem getDumpDebugInfoItem() {
@@ -409,6 +422,8 @@ public class ToolsMenu extends JMenu implements BrowserSubMenu, ActionListener {
       ChildFrame.show(ConvertToMos.class, ConvertToMos::new);
     } else if (event.getSource() == toolConvImageToBmp) {
       ChildFrame.show(ConvertToBmp.class, ConvertToBmp::new);
+    } else if (event.getSource() == toolConvCreatureEditor) {
+      ChildFrame.show(CreatureAnimationEditor.class, CreatureAnimationEditor::new);
     } else if (event.getSource() == toolConvImageToBam) {
       ChildFrame.show(ConvertToBam.class, ConvertToBam::new);
     }
