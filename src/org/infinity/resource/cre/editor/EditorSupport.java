@@ -17,12 +17,13 @@ public final class EditorSupport {
       EnumSet.of(Profile.Game.BG1EE, Profile.Game.BG1SoD, Profile.Game.BG2EE, Profile.Game.IWDEE, Profile.Game.EET));
 
   /**
-   * Animation types covering the slot families {@code 0x2###}, {@code 0x7###}, {@code 0x8###} and {@code 0xE###}.
-   * Narrowing these down to humanoid-like slots is not implemented yet.
+   * Animation types covering the slot families {@code 0x2###}, {@code 0x7###}, {@code 0x8###} and {@code 0xE###}
+   * whose engine animation class can draw weapon overlays. {@link AnimationInfo.Type#MONSTER_OLD} is excluded because
+   * its engine class does not support weapon overlays.
    */
   private static final Set<AnimationInfo.Type> FAMILIES = Collections.unmodifiableSet(
       EnumSet.of(AnimationInfo.Type.MONSTER_LAYERED_SPELL, AnimationInfo.Type.MONSTER,
-          AnimationInfo.Type.MONSTER_OLD, AnimationInfo.Type.MONSTER_LAYERED, AnimationInfo.Type.MONSTER_ICEWIND));
+          AnimationInfo.Type.MONSTER_LAYERED, AnimationInfo.Type.MONSTER_ICEWIND));
 
   /** Returns the games supported by the editor. */
   public static Set<Profile.Game> getSupportedGames() {
