@@ -45,17 +45,16 @@ public final class EditorSupport {
   }
 
   /**
-   * Returns whether the animation id belongs to one of the targeted slot families in the specified game.
+   * Returns whether the animation id belongs to one of the targeted slot families in the currently open game.
    *
-   * @param game        the game to check against.
    * @param animationId the creature animation id.
    */
-  public static boolean isInSupportedFamily(Profile.Game game, int animationId) {
-    if (!isSupported(game)) {
+  public static boolean isInSupportedFamily(int animationId) {
+    if (!isSupported()) {
       return false;
     }
     for (final AnimationInfo.Type type : FAMILIES) {
-      if (type.contains(game, animationId)) {
+      if (type.contains(animationId)) {
         return true;
       }
     }

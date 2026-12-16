@@ -214,14 +214,14 @@ public class ToolsMenu extends JMenu implements BrowserSubMenu, ActionListener {
     convertMenu.setMnemonic('v');
     add(convertMenu);
 
+    toolConvImageToBam = BrowserMenuBar.makeMenuItem("BAM Converter...", KeyEvent.VK_B,
+        Icons.ICON_APPLICATION_16.getIcon(), -1, this);
+    convertMenu.add(toolConvImageToBam);
+
     toolConvCreatureEditor = BrowserMenuBar.makeMenuItem("Creature Animation Editor...", KeyEvent.VK_E,
         Icons.ICON_APPLICATION_16.getIcon(), -1, this);
     toolConvCreatureEditor.setEnabled(false);
     convertMenu.add(toolConvCreatureEditor);
-
-    toolConvImageToBam = BrowserMenuBar.makeMenuItem("BAM Converter...", KeyEvent.VK_B,
-        Icons.ICON_APPLICATION_16.getIcon(), -1, this);
-    convertMenu.add(toolConvImageToBam);
 
     toolConvImageToBmp = BrowserMenuBar.makeMenuItem("Image to BMP...", KeyEvent.VK_I,
         Icons.ICON_APPLICATION_16.getIcon(), -1, this);
