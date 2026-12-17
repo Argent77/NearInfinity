@@ -200,16 +200,16 @@ public class CreatureAnimationEditor extends ChildFrame {
     }
     try {
       final SpriteDecoder decoder = SpriteDecoder.importSprite(slot.id);
-      final WeaponExporter.Plan plan = WeaponExporter.plan(decoder, weapon, code);
-      if (!plan.getErrors().isEmpty()) {
-        JOptionPane.showMessageDialog(this, "The weapon cannot be installed:\n- "
-            + String.join("\n- ", plan.getErrors()), "Creature Animation Editor", JOptionPane.ERROR_MESSAGE);
-        return;
-      }
       final List<Path> folders = Profile.getOverrideFolders(false);
       if (folders.isEmpty()) {
         JOptionPane.showMessageDialog(this, "The game has no override folder.", "Creature Animation Editor",
             JOptionPane.ERROR_MESSAGE);
+        return;
+      }
+      final WeaponExporter.Plan plan = WeaponExporter.plan(decoder, weapon, code, folders.get(0));
+      if (!plan.getErrors().isEmpty()) {
+        JOptionPane.showMessageDialog(this, "The weapon cannot be installed:\n- "
+            + String.join("\n- ", plan.getErrors()), "Creature Animation Editor", JOptionPane.ERROR_MESSAGE);
         return;
       }
       final String[] codes = WeaponExporter.getSlotPrefixes(decoder);

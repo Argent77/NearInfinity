@@ -31,8 +31,9 @@ import org.infinity.util.tuples.Couple;
  * prefixes of the slot (see {@link WeaponOverlayLayout}). A slot therefore cannot show an additional weapon without
  * giving up one of its prefixes. The exporter writes the overlay BAMs for a new item animation code and an override
  * copy of the animation INI of the slot in which one of the two prefixes is replaced by the new code. Items of the
- * replaced code no longer get an overlay. The exporter never writes a resource name that already exists in the game
- * outside of the override folder.
+ * replaced code no longer get an overlay. The exporter never writes an overlay resource name that already exists in
+ * the game outside of the override folder. The animation INI is the intended exception: it exists in the game by
+ * design and is copied to the override folder with the prefix replaced.
  * </p>
  * <p>
  * Use {@link #plan} to check an export without changing anything, and {@link #execute} to write the files.
@@ -99,17 +100,20 @@ public final class WeaponExporter {
   /**
    * Checks the installation of a weapon in a slot.
    *
-   * @param decoder        the animation decoder of the slot.
-   * @param weapon         the weapon to install.
-   * @param code           the new item animation code: two characters out of {@code A-Z} and {@code 0-9}. It replaces
-   *                       the weapon prefix of the slot given by {@link WeaponSpriteSet#getPrefixIndex()}.
+   * @param decoder  the animation decoder of the slot.
+   * @param weapon   the weapon to install.
+   * @param code     the new item animation code: two characters out of {@code A-Z} and {@code 0-9}. It replaces the
+   *                 weapon prefix of the slot given by {@link WeaponSpriteSet#getPrefixIndex()}.
+   * @param override the override folder that the files will be written to. Existing files in it are reported as
+   *                 overwritten, it is not required to exist.
    * @return the plan, including all problems found.
    */
-  public static Plan plan(SpriteDecoder decoder, WeaponSpriteSet weapon, String code) {
-    final int replacedPrefix = weapon.getPrefixIndex();
+  public static Plan plan(SpriteDecoder decoder, WeaponSpriteSet weapon, String code, Path override) {
     Objects.requireNonNull(decoder, "decoder");
     Objects.requireNonNull(weapon, "weapon");
     Objects.requireNonNull(code, "code");
+    Objects.requireNonNull(override, "override");
+    final int replacedPrefix = weapon.getPrefixIndex();
     final List<String> errors = new ArrayList<>();
     final List<String> overwritten = new ArrayList<>();
     final List<WeaponOverlayLayout.Overlay> overlays = new ArrayList<>();
@@ -133,20 +137,25 @@ public final class WeaponExporter {
             + "). Both prefixes would share the same overlay resources.");
       }
 
+      // The animation INI is the one game resource that is intentionally copied to the override folder with a
+      // change. A copy in the override folder takes precedence over the game resource and is changed in place.
       iniName = String.format("%04X.INI", weapon.getAnimationId());
+      final Path iniFile = override.resolve(iniName);
       final ResourceEntry iniEntry = ResourceFactory.getResourceEntry(iniName);
-      if (iniEntry == null) {
+      if (!Files.isRegularFile(iniFile) && iniEntry == null) {
         errors.add("The slot has no animation INI file in the game. Only slots with an INI file are supported.");
         iniName = null;
       } else {
         try {
-          iniText = replacePrefix(readText(iniEntry), replacedPrefix + 1, normCode);
+          final String text = Files.isRegularFile(iniFile)
+              ? new String(Files.readAllBytes(iniFile), StandardCharsets.ISO_8859_1) : readText(iniEntry);
+          iniText = replacePrefix(text, replacedPrefix + 1, normCode);
+          if (Files.isRegularFile(iniFile)) {
+            overwritten.add(iniName);
+          }
         } catch (Exception e) {
           errors.add("The animation INI file cannot be used: " + e.getMessage());
           iniName = null;
-        }
-        if (iniName != null && isOverrideEntry(iniEntry)) {
-          overwritten.add(iniName);
         }
       }
 
@@ -155,60 +164,79 @@ public final class WeaponExporter {
         errors.add("The slot has no creature BAM in the open game.");
       }
       for (final WeaponOverlayLayout.Overlay overlay : overlays) {
-        final ResourceEntry existing = ResourceFactory.getResourceEntry(overlay.getOverlayResource());
-        if (existing != null) {
-          if (isOverrideEntry(existing)) {
-            overwritten.add(overlay.getOverlayResource());
-          } else {
-            errors.add(overlay.getOverlayResource() + " exists in the game. Choose a code with another first"
-                + " character.");
-          }
-        }
-        if (!weapon.hasOverlay(overlay.getSuffix())) {
-          errors.add("The weapon has no " + overlay.getSuffix() + " frames.");
-          continue;
-        }
-        try {
-          final ResourceEntry baseEntry = ResourceFactory.getResourceEntry(overlay.getBaseResource());
-          final Couple<BamV1Decoder, BamV1Decoder.BamV1Control> base = baseEntry != null
-              ? SpriteUtils.loadBamDecoderController(baseEntry) : null;
-          if (base == null) {
-            errors.add("The creature BAM " + overlay.getBaseResource() + " cannot be read.");
-            continue;
-          }
-          for (final String problem : weapon.verifyPalette(base.getValue1().getPalette())) {
-            errors.add(overlay.getBaseResource() + " palette: " + problem);
-          }
-          final OverlayFrameSet frames = weapon.createFrameSet(overlay.getSuffix(), overlay.getBaseCycleFrameCounts());
-          for (final OverlayBamValidator.Finding f : OverlayBamValidator.validate(overlay.getBaseCycleFrameCounts(),
-              frames)) {
-            if (f.getSeverity() == OverlayBamValidator.Severity.ERROR) {
-              errors.add(overlay.getOverlayResource() + ": " + f.getMessage());
-            }
-          }
-          frameSets.add(frames);
-        } catch (RuntimeException e) {
-          errors.add(overlay.getOverlayResource() + ": " + e.getMessage());
+        if (Files.exists(override.resolve(overlay.getOverlayResource()))) {
+          overwritten.add(overlay.getOverlayResource());
+        } else if (ResourceFactory.resourceExists(overlay.getOverlayResource())) {
+          errors.add(overlay.getOverlayResource() + " exists in the game. Choose a code with another first"
+              + " character.");
         }
       }
+      errors.addAll(checkFit(weapon, overlays, frameSets));
     }
     return new Plan(normCode, replacedPrefix, iniName, iniText, overlays, frameSets, errors, overwritten);
   }
 
   /**
-   * Returns whether the weapon frames fit the creature BAMs of the slot in the open game, which differ between the
-   * games. The weapon's suggested item animation code is used for the check.
+   * Returns whether the weapon belongs to the slot of the decoder and its frames fit the creature BAMs of the slot in
+   * the open game, which differ between the games. Frames, cycle structure and palette colors are checked, the item
+   * animation code and the files in the override folder are not.
    */
   public static boolean isCompatible(SpriteDecoder decoder, WeaponSpriteSet weapon) {
-    return plan(decoder, weapon, weapon.getSuggestedCode()).getErrors().stream()
-        .noneMatch(e -> e.contains("do not fit") || e.contains("palette") || e.contains("rendered for slot"));
+    Objects.requireNonNull(decoder, "decoder");
+    Objects.requireNonNull(weapon, "weapon");
+    if (!WeaponOverlayLayout.isSupported(decoder) || (decoder.getAnimationId() & 0xffff) != weapon.getAnimationId()) {
+      return false;
+    }
+    // the first character of the code does not matter for the frames
+    final List<WeaponOverlayLayout.Overlay> overlays = WeaponOverlayLayout.resolveOverlays(decoder, "A");
+    return !overlays.isEmpty() && checkFit(weapon, overlays, new ArrayList<>()).isEmpty();
+  }
+
+  /**
+   * Checks the frames of the weapon against the creature BAMs of the overlays.
+   *
+   * @param frameSets receives the frame set of each overlay that could be created.
+   * @return the problems found.
+   */
+  private static List<String> checkFit(WeaponSpriteSet weapon, List<WeaponOverlayLayout.Overlay> overlays,
+      List<OverlayFrameSet> frameSets) {
+    final List<String> errors = new ArrayList<>();
+    for (final WeaponOverlayLayout.Overlay overlay : overlays) {
+      if (!weapon.hasOverlay(overlay.getSuffix())) {
+        errors.add("The weapon has no " + overlay.getSuffix() + " frames.");
+        continue;
+      }
+      try {
+        final ResourceEntry baseEntry = ResourceFactory.getResourceEntry(overlay.getBaseResource());
+        final Couple<BamV1Decoder, BamV1Decoder.BamV1Control> base = baseEntry != null
+            ? SpriteUtils.loadBamDecoderController(baseEntry) : null;
+        if (base == null) {
+          errors.add("The creature BAM " + overlay.getBaseResource() + " cannot be read.");
+          continue;
+        }
+        for (final String problem : weapon.verifyPalette(base.getValue1().getPalette())) {
+          errors.add(overlay.getBaseResource() + " palette: " + problem);
+        }
+        final int[] counts = overlay.getBaseCycleFrameCounts();
+        final OverlayFrameSet frames = weapon.createFrameSet(overlay.getSuffix(), counts);
+        for (final OverlayBamValidator.Finding f : OverlayBamValidator.validate(counts, frames)) {
+          if (f.getSeverity() == OverlayBamValidator.Severity.ERROR) {
+            errors.add(overlay.getOverlayResource() + ": " + f.getMessage());
+          }
+        }
+        frameSets.add(frames);
+      } catch (RuntimeException e) {
+        errors.add(overlay.getOverlayResource() + ": " + e.getMessage());
+      }
+    }
+    return errors;
   }
 
   /**
    * Writes the files of the plan into the override folder. The overlay BAMs are written to a temporary folder first,
    * so a failure while creating them leaves the override folder untouched.
    *
-   * @param plan     a plan without errors.
+   * @param plan     a plan without errors, created for the same override folder.
    * @param override the override folder of the game. It is created if it does not exist.
    * @throws IllegalStateException if the plan has errors.
    * @throws Exception             if a file cannot be written.
@@ -231,6 +259,9 @@ public final class WeaponExporter {
       }
       for (final String name : plan.getFiles()) {
         Files.move(tmp.resolve(name), override.resolve(name), StandardCopyOption.REPLACE_EXISTING);
+      }
+      for (final String name : plan.getFiles()) {
+        ResourceFactory.registerResource(override.resolve(name), false);
       }
     } finally {
       try (java.util.stream.Stream<Path> files = Files.list(tmp)) {
@@ -293,20 +324,6 @@ public final class WeaponExporter {
     final byte[] data = new byte[buf.remaining()];
     buf.duplicate().get(data);
     return new String(data, StandardCharsets.ISO_8859_1);
-  }
-
-  /** Returns whether the entry is a file of one of the override folders of the game. */
-  private static boolean isOverrideEntry(ResourceEntry entry) {
-    final Path path = entry.getActualPath();
-    if (path == null) {
-      return false;
-    }
-    for (final Path folder : org.infinity.resource.Profile.getOverrideFolders(false)) {
-      if (path.toAbsolutePath().normalize().startsWith(folder.toAbsolutePath().normalize())) {
-        return true;
-      }
-    }
-    return false;
   }
 
   private WeaponExporter() {
