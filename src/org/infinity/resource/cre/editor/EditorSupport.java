@@ -19,6 +19,8 @@ import org.infinity.resource.cre.decoder.SpriteDecoder;
 import org.infinity.resource.cre.decoder.tables.SpriteTables;
 import org.infinity.resource.cre.decoder.util.AnimationInfo;
 import org.infinity.resource.key.ResourceEntry;
+import org.infinity.util.IdsMap;
+import org.infinity.util.IdsMapCache;
 import org.infinity.util.Table2da;
 
 /** Central place for deciding where the creature animation editor is available. */
@@ -123,17 +125,7 @@ public final class EditorSupport {
       return retVal;
     }
 
-    final BitSet tableIds = new BitSet(0x10000);
-    for (final String name : SpriteTables.findTables(Profile.getGame())) {
-      final ResourceEntry entry = SpriteTables.getTableResource(name);
-      if (entry != null) {
-        final Table2da table = new Table2da(entry);
-        for (int row = 0, count = table.getRowCount(); row < count; row++) {
-          addTableRowIds(tableIds, table.get(row, 0));
-        }
-      }
-    }
-
+    final BitSet tableIds = collectTableIds();
     for (int id = 0; id <= 0xffff; id++) {
       if (isInSupportedFamily(id)
           && (tableIds.get(id) || ResourceFactory.resourceExists(String.format("%04X.INI", id)))) {
@@ -141,6 +133,56 @@ public final class EditorSupport {
       }
     }
     return retVal;
+  }
+
+  /** Returns the animation ids that are covered by a row of the animation tables of the open game. */
+  private static BitSet collectTableIds() {
+    final BitSet retVal = new BitSet(0x10000);
+    for (final String name : SpriteTables.findTables(Profile.getGame())) {
+      final ResourceEntry entry = SpriteTables.getTableResource(name);
+      if (entry != null) {
+        final Table2da table = new Table2da(entry);
+        for (int row = 0, count = table.getRowCount(); row < count; row++) {
+          addTableRowIds(retVal, table.get(row, 0));
+        }
+      }
+    }
+    return retVal;
+  }
+
+  /**
+   * Returns whether the animation id is defined in the open game: it has an animation INI resource, is covered by a
+   * row of the animation tables or is named in {@code ANIMATE.IDS}.
+   */
+  public static boolean isSlotInUse(int animationId) {
+    return isSlotInUse(animationId, collectTableIds());
+  }
+
+  private static boolean isSlotInUse(int animationId, BitSet tableIds) {
+    final int id = animationId & 0xffff;
+    if (tableIds.get(id) || ResourceFactory.resourceExists(String.format("%04X.INI", id))) {
+      return true;
+    }
+    final IdsMap ids = ResourceFactory.resourceExists("ANIMATE.IDS") ? IdsMapCache.get("ANIMATE.IDS") : null;
+    return ids != null && ids.get(id) != null;
+  }
+
+  /**
+   * Returns the first animation id of the specified range or above that is not defined in the open game (see
+   * {@link #isSlotInUse(int)}).
+   *
+   * @param first the first id to consider.
+   * @param last  the last id to consider.
+   * @return the id, or {@code -1} if all ids of the range are in use.
+   */
+  public static int findFreeSlot(int first, int last) {
+    final BitSet tableIds = collectTableIds();
+    for (int id = Math.max(0, first); id <= Math.min(0xffff, last); id++) {
+      if (!isSlotInUse(id, tableIds)) {
+        return id;
+      }
+    }
+    return -1;
   }
 
   /** Adds the ids covered by a table row header (hexadecimal id with optional mask, separated by an underscore). */
