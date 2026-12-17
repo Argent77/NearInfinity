@@ -73,7 +73,8 @@ public final class EditorSupport {
    * animation can be loaded in the open game, i.e. it is defined and all of its essential animation resources exist.
    * The layered classes ({@code 0x2###}, {@code 0x8###}) additionally draw a weapon overlay only if the item
    * animation code matches one of the two weapon prefixes configured for the slot, so such a slot must define at least
-   * one prefix. For the other families no per-slot weapon data is known, so they qualify by their engine class.
+   * one prefix. For the other families no per-slot weapon data is known, so they qualify by their engine class; this
+   * is an upper bound, because the engine can hide the weapons of individual {@code 0xE###} slots.
    * </p>
    *
    * @param animationId the creature animation id.

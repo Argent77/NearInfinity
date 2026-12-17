@@ -36,6 +36,9 @@ public class CreatureAnimationEditor extends ChildFrame {
   /** Renderer implementations registered with the editor. Empty until a backend is available. */
   private final List<SceneBackend> backends = new ArrayList<>();
 
+  /** Background search for weapon-capable slots. Cancelled when the window is closed. */
+  private SwingWorker<Void, String> slotWorker;
+
   public CreatureAnimationEditor() {
     super("Creature Animation Editor", true);
     init();
@@ -110,12 +113,15 @@ public class CreatureAnimationEditor extends ChildFrame {
             : "Weapon-capable animation slots: " + model.getSize());
       }
     };
-    addWindowListener(new java.awt.event.WindowAdapter() {
-      @Override
-      public void windowClosing(java.awt.event.WindowEvent e) {
-        worker.cancel(true);
-      }
-    });
+    slotWorker = worker;
     worker.execute();
+  }
+
+  @Override
+  protected boolean windowClosing(boolean forced) throws Exception {
+    if (slotWorker != null) {
+      slotWorker.cancel(true);
+    }
+    return super.windowClosing(forced);
   }
 }
