@@ -6,6 +6,9 @@ package org.infinity.gui.converter.creanim;
 
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -13,13 +16,19 @@ import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingWorker;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 import org.infinity.gui.ChildFrame;
 import org.infinity.icon.Icons;
@@ -27,14 +36,16 @@ import org.infinity.resource.Profile;
 import org.infinity.resource.ResourceFactory;
 import org.infinity.resource.cre.decoder.SpriteDecoder;
 import org.infinity.resource.cre.decoder.util.AnimationInfo;
+import org.infinity.resource.cre.editor.AnimationExporter;
+import org.infinity.resource.cre.editor.AnimationPack;
 import org.infinity.resource.cre.editor.EditorSupport;
 import org.infinity.resource.cre.editor.WeaponCategory;
 import org.infinity.resource.cre.editor.WeaponOverlayLayout;
 
 /**
- * Creature animation editor window. It currently reports the editor availability for the open game and the supported
- * animation families, and lists the animation slots of the open game together with the weapon overlay resources that
- * the game engine requests for them.
+ * Creature animation editor window. It installs bundled creature animations, rendered together with their weapons,
+ * as new animation slots, and lists the animation slots of the open game together with the weapon overlay resources
+ * that the game engine requests for them.
  */
 public class CreatureAnimationEditor extends ChildFrame {
   /** A weapon-capable animation slot as shown in the slot list. */
@@ -99,7 +110,10 @@ public class CreatureAnimationEditor extends ChildFrame {
     slotPanel.add(slotLabel, BorderLayout.NORTH);
     slotPanel.add(new JScrollPane(slotList), BorderLayout.CENTER);
     slotPanel.add(new JScrollPane(overlayInfo), BorderLayout.SOUTH);
-    panel.add(slotPanel, BorderLayout.CENTER);
+    final JTabbedPane tabs = new JTabbedPane();
+    tabs.addTab("New animation", createAnimationPanel());
+    tabs.addTab("Existing animations", slotPanel);
+    panel.add(tabs, BorderLayout.CENTER);
     if (EditorSupport.isSupported(game)) {
       startSlotSearch(slotModel, slotLabel);
     } else {
@@ -112,6 +126,145 @@ public class CreatureAnimationEditor extends ChildFrame {
     setMinimumSize(new Dimension(getPreferredSize()));
     setLocationRelativeTo(getParent());
     setVisible(true);
+  }
+
+  /** Creates the panel for installing a bundled animation as a new animation slot. */
+  private JPanel createAnimationPanel() {
+    final List<AnimationPack> packs = new ArrayList<>();
+    String error = null;
+    try {
+      packs.addAll(AnimationPack.loadAll());
+    } catch (IOException e) {
+      error = e.getMessage();
+    }
+    final DefaultListModel<AnimationPack> packModel = new DefaultListModel<>();
+    packs.forEach(packModel::addElement);
+    final JList<AnimationPack> packList = new JList<>(packModel);
+    packList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+    packList.setVisibleRowCount(3);
+
+    final boolean supported = EditorSupport.isSupported();
+    final int freeId = supported ? EditorSupport.findFreeSlot(AnimationExporter.FIRST_FREE_ID,
+        AnimationExporter.LAST_ID) : -1;
+    final JTextField idField = new JTextField(freeId >= 0 ? String.format("0x%04X", freeId) : "", 8);
+    final JTextField prefixField = new JTextField(AnimationExporter.DEFAULT_PREFIX, 3);
+    final JTextArea info = new JTextArea(12, 40);
+    info.setEditable(false);
+    final JButton installButton = new JButton("Install animation...");
+    installButton.setEnabled(false);
+    final String loadError = error;
+
+    final Runnable update = () -> {
+      installButton.setEnabled(false);
+      final AnimationPack pack = packList.getSelectedValue();
+      if (loadError != null) {
+        info.setText("The bundled animations could not be loaded: " + loadError);
+      } else if (!supported) {
+        info.setText("The open game is not supported.");
+      } else if (pack == null) {
+        info.setText("Select an animation. It is installed as a new animation slot with its own resources, no existing"
+            + " animation of the game is changed.\n\nThe first two characters of the resource names are reserved for"
+            + " your unique modder prefix. Replace the default '" + AnimationExporter.DEFAULT_PREFIX + "'.");
+      } else {
+        info.setText(describe(pack, idField.getText(), prefixField.getText(), installButton));
+      }
+      info.setCaretPosition(0);
+    };
+    packList.addListSelectionListener(e -> {
+      if (!e.getValueIsAdjusting()) {
+        update.run();
+      }
+    });
+    final DocumentListener listener = new DocumentListener() {
+      @Override
+      public void insertUpdate(DocumentEvent e) {
+        update.run();
+      }
+
+      @Override
+      public void removeUpdate(DocumentEvent e) {
+        update.run();
+      }
+
+      @Override
+      public void changedUpdate(DocumentEvent e) {
+        update.run();
+      }
+    };
+    idField.getDocument().addDocumentListener(listener);
+    prefixField.getDocument().addDocumentListener(listener);
+    installButton.addActionListener(e -> install(packList.getSelectedValue(), idField.getText(),
+        prefixField.getText(), update));
+    update.run();
+
+    final JPanel form = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+    form.add(new JLabel("Animation id:"));
+    form.add(idField);
+    form.add(new JLabel("Modder prefix:"));
+    form.add(prefixField);
+    form.add(installButton);
+    final JPanel retVal = new JPanel(new BorderLayout(0, 4));
+    retVal.add(new JScrollPane(packList), BorderLayout.NORTH);
+    final JPanel south = new JPanel(new BorderLayout(0, 4));
+    south.add(form, BorderLayout.NORTH);
+    south.add(new JScrollPane(info), BorderLayout.CENTER);
+    retVal.add(south, BorderLayout.CENTER);
+    return retVal;
+  }
+
+  /** Returns the description of an installation, and enables the button if it can be done. */
+  private static String describe(AnimationPack pack, String idText, String prefix, JButton installButton) {
+    final StringBuilder sb = new StringBuilder();
+    sb.append(pack.getName()).append("\nWeapons: ");
+    pack.getWeapons().forEach(w -> sb.append(w.getDefinition().getName()).append(" (item animation code ")
+        .append(w.getCode()).append(")  "));
+    sb.append("\n\nThe first two characters of the resource names are reserved for your unique modder prefix.\n\n");
+    final int id;
+    try {
+      id = Integer.decode(idText.trim());
+    } catch (NumberFormatException e) {
+      return sb.append("The animation id must be a number, e.g. 0x8300.").toString();
+    }
+    final List<Path> folders = Profile.getOverrideFolders(false);
+    if (folders.isEmpty()) {
+      return sb.append("The game has no override folder.").toString();
+    }
+    final AnimationExporter.Plan plan = AnimationExporter.plan(pack, id, prefix, folders.get(0));
+    if (!plan.getErrors().isEmpty()) {
+      sb.append("The animation cannot be installed:\n- ").append(String.join("\n- ", plan.getErrors()));
+    } else {
+      sb.append(String.format("Slot 0x%04X, creature %s. Files written to %s:\n", id, plan.getResref(),
+          folders.get(0)));
+      plan.getFiles().forEach(f -> sb.append("  ").append(f).append('\n'));
+      installButton.setEnabled(true);
+    }
+    return sb.toString();
+  }
+
+  /** Asks for confirmation and installs the animation into the override folder. */
+  private void install(AnimationPack pack, String idText, String prefix, Runnable update) {
+    try {
+      final int id = Integer.decode(idText.trim());
+      final Path folder = Profile.getOverrideFolders(false).get(0);
+      final AnimationExporter.Plan plan = AnimationExporter.plan(pack, id, prefix, folder);
+      if (!plan.getErrors().isEmpty()) {
+        JOptionPane.showMessageDialog(this, "The animation cannot be installed:\n- "
+            + String.join("\n- ", plan.getErrors()), "Creature Animation Editor", JOptionPane.ERROR_MESSAGE);
+        return;
+      }
+      if (JOptionPane.showConfirmDialog(this, String.format("Install '%s' as animation 0x%04X (%s) in %s?",
+          pack.getName(), id, plan.getResref(), folder), "Creature Animation Editor", JOptionPane.OK_CANCEL_OPTION,
+          JOptionPane.QUESTION_MESSAGE) != JOptionPane.OK_OPTION) {
+        return;
+      }
+      AnimationExporter.execute(plan, folder);
+      JOptionPane.showMessageDialog(this, String.format("The animation has been installed. Set the animation of a"
+          + " creature to 0x%04X to use it.", id), "Creature Animation Editor", JOptionPane.INFORMATION_MESSAGE);
+      update.run();
+    } catch (Exception e) {
+      JOptionPane.showMessageDialog(this, "The animation could not be installed: " + e.getMessage(),
+          "Creature Animation Editor", JOptionPane.ERROR_MESSAGE);
+    }
   }
 
   /** Collects the weapon-capable animation slots of the open game in the background. */
