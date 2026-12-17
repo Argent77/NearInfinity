@@ -9,6 +9,9 @@ import java.util.EnumSet;
 import java.util.Set;
 
 import org.infinity.resource.Profile;
+import org.infinity.resource.cre.decoder.MonsterLayeredDecoder;
+import org.infinity.resource.cre.decoder.MonsterLayeredSpellDecoder;
+import org.infinity.resource.cre.decoder.SpriteDecoder;
 import org.infinity.resource.cre.decoder.util.AnimationInfo;
 
 /** Central place for deciding where the creature animation editor is available. */
@@ -60,6 +63,44 @@ public final class EditorSupport {
       }
     }
     return false;
+  }
+
+  /**
+   * Returns whether the animation slot can display weapon overlays in the currently open game.
+   * <p>
+   * The game engine selects the animation class from the top nibble of the id for {@code 0x2###}, {@code 0x8###} and
+   * {@code 0xE###}, so the class alone cannot tell individual slots apart. A slot therefore qualifies only if its
+   * animation can be loaded in the open game, i.e. it is defined and all of its essential animation resources exist.
+   * The layered classes ({@code 0x2###}, {@code 0x8###}) additionally draw a weapon overlay only if the item
+   * animation code matches one of the two weapon prefixes configured for the slot, so such a slot must define at least
+   * one prefix. For the other families no per-slot weapon data is known, so they qualify by their engine class.
+   * </p>
+   *
+   * @param animationId the creature animation id.
+   * @return {@code true} if the slot belongs to a supported family and can display weapon overlays.
+   */
+  public static boolean isWeaponCapable(int animationId) {
+    if (!isInSupportedFamily(animationId)) {
+      return false;
+    }
+    final SpriteDecoder decoder;
+    try {
+      decoder = SpriteDecoder.importSprite(animationId);
+    } catch (Exception e) {
+      return false;
+    }
+    if (!FAMILIES.contains(decoder.getAnimationType())) {
+      return false;
+    }
+    if (decoder instanceof MonsterLayeredDecoder) {
+      final MonsterLayeredDecoder d = (MonsterLayeredDecoder) decoder;
+      return !d.getWeapon1Overlay().isEmpty() || !d.getWeapon2Overlay().isEmpty();
+    }
+    if (decoder instanceof MonsterLayeredSpellDecoder) {
+      final MonsterLayeredSpellDecoder d = (MonsterLayeredSpellDecoder) decoder;
+      return !d.getWeapon1Overlay().isEmpty() || !d.getWeapon2Overlay().isEmpty();
+    }
+    return true;
   }
 
   private EditorSupport() {
