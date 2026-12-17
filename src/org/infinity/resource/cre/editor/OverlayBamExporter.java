@@ -34,7 +34,8 @@ import org.infinity.util.tuples.Couple;
  * <p>
  * Known limitation: the engine builds the weapon palette from the colors of the equipped item. It replaces seven
  * ranges of twelve palette entries each, starting at index 4 (indices 4 to 87), so pixels that map into those indices
- * can be tinted in game. The exporter does not avoid them.
+ * can be tinted in game. The exporter does not avoid them. Whether the engine also derives the entries from index 88
+ * on from these ranges, as the sprite decoder does for creature palettes, was not determined.
  * </p>
  */
 public final class OverlayBamExporter {
