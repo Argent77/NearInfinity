@@ -25,10 +25,16 @@ import org.infinity.util.tuples.Couple;
 /**
  * Writes rendered weapon frames as a legacy (V1) overlay BAM.
  * <p>
- * The overlay reuses the palette and the transparent palette index of the creature BAM it accompanies. This is what
- * all shipped overlays of the layered animation families do (checked in Baldur's Gate: Enhanced Edition, Baldur's
- * Gate II: Enhanced Edition and Icewind Dale: Enhanced Edition). Frames are reduced to that palette, so a pixel is
- * drawn either with the nearest palette color or not at all.
+ * The overlay reuses the palette and the transparent palette index of the creature BAM it accompanies. All shipped
+ * overlays of the {@code 0x8###} slots do this, the shipped overlays of the {@code 0x2100} slot carry their own
+ * palette (checked in Baldur's Gate: Enhanced Edition, Baldur's Gate II: Enhanced Edition and Icewind Dale: Enhanced
+ * Edition), so reuse is a choice of the exporter and not known to be required by the engine. Frames are reduced to
+ * that palette, so a pixel is drawn either with the nearest palette color or not at all.
+ * </p>
+ * <p>
+ * Known limitation: the engine builds the weapon palette from the colors of the equipped item (seven palette ranges),
+ * so pixels that map into those ranges are tinted in game. The ranges were not determined, so the exporter does not
+ * avoid them.
  * </p>
  */
 public final class OverlayBamExporter {
@@ -65,10 +71,10 @@ public final class OverlayBamExporter {
     }
 
     final int[] palette = base.getValue1().getPalette();
-    final int transparentIndex = base.getValue0().getRleIndex();
-    if (palette == null || palette.length != 256 || transparentIndex < 0 || transparentIndex >= palette.length) {
+    if (palette == null || palette.length != 256) {
       throw new IllegalStateException("Unsupported palette in " + overlay.getBaseResource());
     }
+    final int transparentIndex = OverlayBamValidator.getTransparentIndex(palette);
     final IndexColorModel colorModel = createColorModel(palette);
 
     final PseudoBamDecoder decoder = new PseudoBamDecoder();

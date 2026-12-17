@@ -167,7 +167,8 @@ public class CreatureAnimationEditor extends ChildFrame {
         for (final WeaponOverlayLayout.Overlay overlay : WeaponOverlayLayout.resolve(decoder, code)) {
           final int[] counts = overlay.getBaseCycleFrameCounts();
           sb.append("  ").append(overlay.getOverlayResource()).append(" - ").append(counts.length).append(" cycles, ")
-              .append(Arrays.stream(counts).sum()).append(" frames, matching ").append(overlay.getBaseResource());
+              .append(Arrays.stream(counts).sum()).append(" cycle frame entries, matching ")
+              .append(overlay.getBaseResource());
           sb.append(ResourceFactory.resourceExists(overlay.getOverlayResource()) ? " (exists)" : " (missing)")
               .append('\n');
         }

@@ -55,6 +55,21 @@ public final class OverlayBamValidator {
     }
   }
 
+  /**
+   * Returns the transparent palette index, determined as the legacy BAM decoder does: the first palette entry of the
+   * magic color "green" ({@code 0x00ff00}) if there is one, otherwise index 0.
+   *
+   * @param palette the BAM palette (RGB in the lower 24 bits).
+   */
+  public static int getTransparentIndex(int[] palette) {
+    for (int i = 0; i < palette.length; i++) {
+      if ((palette[i] & 0xffffff) == 0x00ff00) {
+        return i;
+      }
+    }
+    return 0;
+  }
+
   /** Returns whether the list contains at least one finding of severity {@link Severity#ERROR}. */
   public static boolean hasErrors(List<Finding> findings) {
     return findings.stream().anyMatch(f -> f.getSeverity() == Severity.ERROR);
@@ -132,9 +147,11 @@ public final class OverlayBamValidator {
       return retVal;
     }
 
-    if (base.getValue0().getRleIndex() != overlay.getValue0().getRleIndex()) {
+    final int baseTransparent = getTransparentIndex(base.getValue1().getPalette());
+    final int overlayTransparent = getTransparentIndex(overlay.getValue1().getPalette());
+    if (baseTransparent != overlayTransparent) {
       retVal.add(new Finding(Severity.ERROR, "Transparent palette index differs from the creature BAM ("
-          + overlay.getValue0().getRleIndex() + " instead of " + base.getValue0().getRleIndex() + ")"));
+          + overlayTransparent + " instead of " + baseTransparent + ")"));
     }
     if (!Arrays.equals(base.getValue1().getPalette(), overlay.getValue1().getPalette())) {
       retVal.add(new Finding(Severity.WARNING, "Palette differs from the creature BAM"));
