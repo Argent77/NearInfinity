@@ -6,6 +6,7 @@ package org.infinity.resource.cre.editor;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.awt.image.IndexColorModel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -53,8 +54,11 @@ public final class OverlayFrameSet {
     private final Map<Integer, Map<Integer, Frame>> cycles = new TreeMap<>();
 
     /**
-     * Sets the frame at the specified position. The image is copied. Cycles and frames are created on demand, but
-     * the final set must not contain gaps (see {@link #addCycle(int)} for cycles without frames).
+     * Sets the frame at the specified position. The image is copied. An image of type
+     * {@link BufferedImage#TYPE_BYTE_INDEXED} keeps its palette indices, which the exporter uses as they are if the
+     * palette of the image equals the palette of the BAM; other images are converted to ARGB. Cycles and frames are
+     * created on demand, but the final set must not contain gaps (see {@link #addCycle(int)} for cycles without
+     * frames).
      *
      * @param cycle  cycle index (zero-based).
      * @param index  frame index within the cycle (zero-based).
@@ -72,12 +76,20 @@ public final class OverlayFrameSet {
       if (image.getWidth() < 1 || image.getHeight() < 1) {
         throw new IllegalArgumentException("Empty frame image");
       }
-      final BufferedImage copy = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
-      final Graphics2D g = copy.createGraphics();
-      try {
-        g.drawImage(image, 0, 0, null);
-      } finally {
-        g.dispose();
+      final BufferedImage copy;
+      if (image.getType() == BufferedImage.TYPE_BYTE_INDEXED && image.getColorModel() instanceof IndexColorModel) {
+        // palette indices are kept as they are
+        copy = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_BYTE_INDEXED,
+            (IndexColorModel) image.getColorModel());
+        copy.getRaster().setRect(image.getRaster());
+      } else {
+        copy = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        final Graphics2D g = copy.createGraphics();
+        try {
+          g.drawImage(image, 0, 0, null);
+        } finally {
+          g.dispose();
+        }
       }
       cycles.computeIfAbsent(cycle, k -> new TreeMap<>()).put(index, new Frame(copy, centerX, centerY));
       return this;

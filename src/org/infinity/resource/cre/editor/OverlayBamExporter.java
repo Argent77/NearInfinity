@@ -71,9 +71,27 @@ public final class OverlayBamExporter {
           .map(OverlayBamValidator.Finding::getMessage).collect(Collectors.joining("; ")));
     }
 
-    final int[] palette = base.getValue1().getPalette();
-    if (palette == null || palette.length != 256) {
-      throw new IllegalStateException("Unsupported palette in " + overlay.getBaseResource());
+    export(frames, base.getValue1().getPalette(), output);
+  }
+
+  /**
+   * Exports the frames as legacy (V1) BAM with the specified palette. The transparent palette index is derived like
+   * {@link OverlayBamValidator#getTransparentIndex(int[])}. Frames that are indexed images with exactly this palette
+   * keep their palette indices, all other frames are reduced to the nearest palette color (transparent pixels use the
+   * transparent index).
+   *
+   * @param frames  the frames; the set must not be empty.
+   * @param palette the 256 palette entries (RGB in the lower 24 bits).
+   * @param output  path of the BAM file to write. An existing file is overwritten.
+   * @throws IllegalArgumentException if the palette does not have 256 entries.
+   * @throws Exception                if the BAM could not be written.
+   */
+  public static void export(OverlayFrameSet frames, int[] palette, Path output) throws Exception {
+    Objects.requireNonNull(frames, "frames");
+    Objects.requireNonNull(palette, "palette");
+    Objects.requireNonNull(output, "output");
+    if (palette.length != 256) {
+      throw new IllegalArgumentException("Unsupported palette size: " + palette.length);
     }
     final int transparentIndex = OverlayBamValidator.getTransparentIndex(palette);
     final IndexColorModel colorModel = createColorModel(palette);
@@ -116,6 +134,11 @@ public final class OverlayBamExporter {
     final BufferedImage retVal = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_BYTE_INDEXED,
         colorModel);
     final byte[] dst = ((DataBufferByte) retVal.getRaster().getDataBuffer()).getData();
+    if (src.getType() == BufferedImage.TYPE_BYTE_INDEXED && src.getColorModel() instanceof IndexColorModel
+        && samePalette((IndexColorModel) src.getColorModel(), palette)) {
+      src.getRaster().getDataElements(0, 0, src.getWidth(), src.getHeight(), dst);
+      return retVal;
+    }
     final int[] row = new int[src.getWidth()];
     for (int y = 0; y < src.getHeight(); y++) {
       src.getRGB(0, y, row.length, 1, row, 0, row.length);
@@ -131,6 +154,18 @@ public final class OverlayBamExporter {
       }
     }
     return retVal;
+  }
+
+  private static boolean samePalette(IndexColorModel model, int[] palette) {
+    if (model.getMapSize() != palette.length) {
+      return false;
+    }
+    for (int i = 0; i < palette.length; i++) {
+      if ((model.getRGB(i) & 0xffffff) != (palette[i] & 0xffffff)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** Returns the palette index (other than the transparent one) with the smallest RGB distance to the color. */
