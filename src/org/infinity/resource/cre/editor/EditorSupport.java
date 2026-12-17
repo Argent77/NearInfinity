@@ -4,15 +4,22 @@
 
 package org.infinity.resource.cre.editor;
 
+import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 import org.infinity.resource.Profile;
+import org.infinity.resource.ResourceFactory;
 import org.infinity.resource.cre.decoder.MonsterLayeredDecoder;
 import org.infinity.resource.cre.decoder.MonsterLayeredSpellDecoder;
 import org.infinity.resource.cre.decoder.SpriteDecoder;
+import org.infinity.resource.cre.decoder.tables.SpriteTables;
 import org.infinity.resource.cre.decoder.util.AnimationInfo;
+import org.infinity.resource.key.ResourceEntry;
+import org.infinity.util.Table2da;
 
 /** Central place for deciding where the creature animation editor is available. */
 public final class EditorSupport {
@@ -102,6 +109,57 @@ public final class EditorSupport {
       return !d.getWeapon1Overlay().isEmpty() || !d.getWeapon2Overlay().isEmpty();
     }
     return true;
+  }
+
+  /**
+   * Returns the ids of the slots in the targeted families that are worth checking with
+   * {@link #isWeaponCapable(int)}: slots that have an animation INI resource in the open game or that are covered by a
+   * row of the animation tables of the game. All other ids cannot be loaded, so they are skipped to avoid the cost of
+   * a failed decoder import. The result is in ascending order and empty if the open game is not supported.
+   */
+  public static List<Integer> findCandidateAnimations() {
+    final List<Integer> retVal = new ArrayList<>();
+    if (!isSupported()) {
+      return retVal;
+    }
+
+    final BitSet tableIds = new BitSet(0x10000);
+    for (final String name : SpriteTables.findTables(Profile.getGame())) {
+      final ResourceEntry entry = SpriteTables.getTableResource(name);
+      if (entry != null) {
+        final Table2da table = new Table2da(entry);
+        for (int row = 0, count = table.getRowCount(); row < count; row++) {
+          addTableRowIds(tableIds, table.get(row, 0));
+        }
+      }
+    }
+
+    for (int id = 0; id <= 0xffff; id++) {
+      if (isInSupportedFamily(id)
+          && (tableIds.get(id) || ResourceFactory.resourceExists(String.format("%04X.INI", id)))) {
+        retVal.add(id);
+      }
+    }
+    return retVal;
+  }
+
+  /** Adds the ids covered by a table row header (hexadecimal id with optional mask, separated by an underscore). */
+  private static void addTableRowIds(BitSet ids, String header) {
+    if (header == null) {
+      return;
+    }
+    final String[] parts = header.split("_");
+    final int base = SpriteTables.valueToAnimationId(new String[] { parts[0] }, 0, -1);
+    if (base < 0 || base > 0xffff) {
+      return;
+    }
+    int range = 0;
+    int start = base;
+    if (parts.length > 1) {
+      range = SpriteTables.valueToInt(new String[] { "0x" + parts[1] }, 0, 0);
+      start = base & ~range;
+    }
+    ids.set(start, Math.min(start + range, 0xffff) + 1);
   }
 
   private EditorSupport() {

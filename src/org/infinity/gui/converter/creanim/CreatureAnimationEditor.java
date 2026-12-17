@@ -94,7 +94,10 @@ public class CreatureAnimationEditor extends ChildFrame {
     final SwingWorker<Void, String> worker = new SwingWorker<Void, String>() {
       @Override
       protected Void doInBackground() throws Exception {
-        for (int id = 0; id <= 0xffff && !isCancelled(); id++) {
+        for (final int id : EditorSupport.findCandidateAnimations()) {
+          if (isCancelled()) {
+            break;
+          }
           if (EditorSupport.isWeaponCapable(id)) {
             publish(String.format("0x%04X  %s", id, SpriteDecoder.importSprite(id).getAnimationResref()));
           }
