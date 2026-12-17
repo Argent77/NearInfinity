@@ -12,12 +12,17 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import javax.swing.BorderFactory;
+import javax.swing.DefaultListModel;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.SwingWorker;
 
 import org.infinity.gui.ChildFrame;
 import org.infinity.icon.Icons;
 import org.infinity.resource.Profile;
+import org.infinity.resource.cre.decoder.SpriteDecoder;
 import org.infinity.resource.cre.decoder.util.AnimationInfo;
 import org.infinity.resource.cre.editor.EditorSupport;
 import org.infinity.resource.cre.editor.SceneBackend;
@@ -57,7 +62,21 @@ public class CreatureAnimationEditor extends ChildFrame {
 
     final JPanel panel = new JPanel(new BorderLayout());
     panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-    panel.add(new JLabel(sb.toString()), BorderLayout.CENTER);
+    panel.add(new JLabel(sb.toString()), BorderLayout.NORTH);
+
+    final DefaultListModel<String> slotModel = new DefaultListModel<>();
+    final JList<String> slotList = new JList<>(slotModel);
+    slotList.setVisibleRowCount(8);
+    final JLabel slotLabel = new JLabel("Weapon-capable animation slots: searching...");
+    final JPanel slotPanel = new JPanel(new BorderLayout(0, 4));
+    slotPanel.add(slotLabel, BorderLayout.NORTH);
+    slotPanel.add(new JScrollPane(slotList), BorderLayout.CENTER);
+    panel.add(slotPanel, BorderLayout.CENTER);
+    if (EditorSupport.isSupported(game)) {
+      startSlotSearch(slotModel, slotLabel);
+    } else {
+      slotLabel.setText("Weapon-capable animation slots: none");
+    }
     setLayout(new BorderLayout());
     add(panel, BorderLayout.CENTER);
 
@@ -65,5 +84,38 @@ public class CreatureAnimationEditor extends ChildFrame {
     setMinimumSize(new Dimension(getPreferredSize()));
     setLocationRelativeTo(getParent());
     setVisible(true);
+  }
+
+  /** Collects the weapon-capable animation slots of the open game in the background. */
+  private void startSlotSearch(DefaultListModel<String> model, JLabel label) {
+    final SwingWorker<Void, String> worker = new SwingWorker<Void, String>() {
+      @Override
+      protected Void doInBackground() throws Exception {
+        for (int id = 0; id <= 0xffff && !isCancelled(); id++) {
+          if (EditorSupport.isWeaponCapable(id)) {
+            publish(String.format("0x%04X  %s", id, SpriteDecoder.importSprite(id).getAnimationResref()));
+          }
+        }
+        return null;
+      }
+
+      @Override
+      protected void process(List<String> chunks) {
+        chunks.forEach(model::addElement);
+      }
+
+      @Override
+      protected void done() {
+        label.setText(isCancelled() ? "Weapon-capable animation slots: search cancelled"
+            : "Weapon-capable animation slots: " + model.getSize());
+      }
+    };
+    addWindowListener(new java.awt.event.WindowAdapter() {
+      @Override
+      public void windowClosing(java.awt.event.WindowEvent e) {
+        worker.cancel(true);
+      }
+    });
+    worker.execute();
   }
 }
