@@ -32,9 +32,9 @@ import org.infinity.util.tuples.Couple;
  * that palette, so a pixel is drawn either with the nearest palette color or not at all.
  * </p>
  * <p>
- * Known limitation: the engine builds the weapon palette from the colors of the equipped item (seven palette ranges),
- * so pixels that map into those ranges are tinted in game. The ranges were not determined, so the exporter does not
- * avoid them.
+ * Known limitation: the engine builds the weapon palette from the colors of the equipped item. It replaces seven
+ * ranges of twelve palette entries each, starting at index 4 (indices 4 to 87), so pixels that map into those indices
+ * can be tinted in game. The exporter does not avoid them.
  * </p>
  */
 public final class OverlayBamExporter {

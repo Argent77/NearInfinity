@@ -26,8 +26,10 @@ import org.infinity.resource.key.ResourceEntry;
  * Only the layered animation families ({@code 0x2###} and {@code 0x8###}) are supported. For them the engine loads an
  * overlay only if the animation code of the equipped item equals one of the two weapon prefixes of the slot, and it
  * names the overlay {@code <creature resref><first character of the code><suffix>} where the suffix is one of
- * {@link #SUFFIXES}. The other families (see {@link EditorSupport}) use different naming and structure rules which are
- * not covered yet; {@link #isSupported(SpriteDecoder)} returns {@code false} for them.
+ * {@link #SUFFIXES}. The {@code E} variants are requested in addition unless the game option "Sprite Mirror" is set;
+ * they hold the directions that the engine otherwise obtains by mirroring. The other families (see
+ * {@link EditorSupport}) use different naming and structure rules which are not covered yet;
+ * {@link #isSupported(SpriteDecoder)} returns {@code false} for them.
  * </p>
  */
 public final class WeaponOverlayLayout {

@@ -19,8 +19,10 @@ import org.infinity.util.tuples.Couple;
  * <p>
  * Findings of {@link Severity#ERROR} mean that the overlay cannot be used as is. Findings of
  * {@link Severity#WARNING} point at deviations from the structure of the creature BAM that occur in shipped game
- * data as well (an overlay may use one-frame placeholder cycles for animations in which the weapon is not drawn) and
- * whose effect in the engine was not verified.
+ * data as well (an overlay may use one-frame placeholder cycles for animations in which the weapon is not drawn). The
+ * game engine takes the cycle and the frame of the overlay from the creature animation: a cycle index beyond the cycle
+ * count of the overlay selects its first cycle, and a frame index beyond the frame count of a cycle wraps around
+ * (default of the engine's animation cell; determined from the engine code, not tested in game).
  * </p>
  */
 public final class OverlayBamValidator {
