@@ -7,7 +7,6 @@ package org.infinity.resource.cre.editor;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -203,8 +202,9 @@ public final class AnimationExporter {
         OverlayBamExporter.export(e.getValue(), plan.palette, tmp.resolve(e.getKey()));
       }
       Files.write(tmp.resolve(plan.iniName), plan.iniText.getBytes(StandardCharsets.ISO_8859_1));
+      // copy instead of move: the temporary folder may be on another drive; an existing file is never replaced
       for (final String name : plan.getFiles()) {
-        Files.move(tmp.resolve(name), override.resolve(name), StandardCopyOption.ATOMIC_MOVE);
+        Files.copy(tmp.resolve(name), override.resolve(name));
       }
       for (final String name : plan.getFiles()) {
         ResourceFactory.registerResource(override.resolve(name), false);
