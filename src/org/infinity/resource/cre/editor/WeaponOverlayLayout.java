@@ -41,10 +41,17 @@ public final class WeaponOverlayLayout {
   public static final class Overlay {
     private final String overlayResource;
     private final String baseResource;
+    private final String suffix;
 
-    private Overlay(String overlayResource, String baseResource) {
+    private Overlay(String overlayResource, String baseResource, String suffix) {
       this.overlayResource = overlayResource;
       this.baseResource = baseResource;
+      this.suffix = suffix;
+    }
+
+    /** Returns the BAM name suffix of the overlay, one of {@link WeaponOverlayLayout#SUFFIXES}. */
+    public String getSuffix() {
+      return suffix;
     }
 
     /** Returns the resource name of the overlay BAM, e.g. {@code MGNLSG1.BAM}. */
@@ -151,13 +158,32 @@ public final class WeaponOverlayLayout {
       throw new IllegalArgumentException("The slot does not define the weapon prefix '" + weaponCode + "'");
     }
 
+    return resolveOverlays(decoder, code.substring(0, 1));
+  }
+
+  /**
+   * Returns the overlay BAMs the engine would request for an item animation code that starts with the specified
+   * character, without requiring that a slot prefix with this character exists yet. Only overlays whose creature BAM
+   * exists in the open game are listed.
+   *
+   * @param decoder    the animation decoder of the slot.
+   * @param prefixChar the first character of the item animation code.
+   * @return the overlays in the order of {@link #SUFFIXES}.
+   * @throws IllegalArgumentException if the slot is not supported.
+   */
+  public static List<Overlay> resolveOverlays(SpriteDecoder decoder, String prefixChar) {
+    Objects.requireNonNull(decoder, "decoder");
+    Objects.requireNonNull(prefixChar, "prefixChar");
+    if (!isSupported(decoder)) {
+      throw new IllegalArgumentException("Animation type is not supported: " + decoder.getAnimationType());
+    }
     final String resref = decoder.getAnimationResref().toUpperCase(Locale.ROOT);
-    final String prefixChar = code.substring(0, 1);
+    final String prefix = prefixChar.toUpperCase(Locale.ROOT);
     final List<Overlay> retVal = new ArrayList<>(SUFFIXES.size());
     for (final String suffix : SUFFIXES) {
       final String base = resref + suffix + ".BAM";
       if (ResourceFactory.resourceExists(base)) {
-        retVal.add(new Overlay(resref + prefixChar + suffix + ".BAM", base));
+        retVal.add(new Overlay(resref + prefix + suffix + ".BAM", base, suffix));
       }
     }
     return retVal;
