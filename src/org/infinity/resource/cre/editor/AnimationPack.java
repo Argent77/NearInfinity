@@ -425,7 +425,8 @@ public final class AnimationPack {
         final int cycle = (int) (k >> 16);
         final int frame = (int) (k & 0xffff);
         if (cycle >= counts.length || frame >= counts[cycle]) {
-          retVal.add("The frame " + cycle + "/" + frame + " of the layer " + layer + " is not part of the creature BAM");
+          retVal.add("The frame " + cycle + "/" + frame + " of the layer " + layer
+              + " is not part of the creature BAM");
         }
       }
     }

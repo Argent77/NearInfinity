@@ -44,8 +44,8 @@ import org.infinity.resource.cre.editor.WeaponOverlayLayout;
 
 /**
  * Creature animation editor window. It installs bundled weapon animations, which reuse the creature art of an existing
- * animation slot, as new animation slots, and lists the animation slots of the open game together with the weapon overlay resources
- * that the game engine requests for them.
+ * animation slot, as new animation slots, and lists the animation slots of the open game together with the weapon
+ * overlay resources that the game engine requests for them.
  */
 public class CreatureAnimationEditor extends ChildFrame {
   /** A weapon-capable animation slot as shown in the slot list. */
@@ -164,8 +164,9 @@ public class CreatureAnimationEditor extends ChildFrame {
       } else if (pack == null) {
         info.setText("Select an animation. It reuses the creature art of an existing animation slot of the open game"
             + " and adds weapons that slot does not have. It is installed as a new animation slot with its own"
-            + " resources, no existing animation of the game is changed.\n\nThe first two characters of the resource names are reserved for"
-            + " your unique modder prefix. Replace the default '" + AnimationExporter.DEFAULT_PREFIX + "'.");
+            + " resources, no existing animation of the game is changed.\n\nThe first two characters of the"
+            + " resource names are reserved for your unique modder prefix. Replace the default '"
+            + AnimationExporter.DEFAULT_PREFIX + "'.");
       } else {
         info.setText(describe(pack, idField.getText(), prefixField.getText(), installButton));
       }
@@ -230,8 +231,8 @@ public class CreatureAnimationEditor extends ChildFrame {
     try {
       id = Integer.decode(idText.trim());
     } catch (NumberFormatException e) {
-      return sb.append(String.format("The animation id must be a number, e.g. 0x%04X.", AnimationExporter.getFirstId(pack)))
-          .toString();
+      return sb.append(String.format("The animation id must be a number, e.g. 0x%04X.",
+          AnimationExporter.getFirstId(pack))).toString();
     }
     final List<Path> folders = Profile.getOverrideFolders(false);
     if (folders.isEmpty()) {
