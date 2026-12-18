@@ -43,8 +43,8 @@ import org.infinity.resource.cre.editor.WeaponCategory;
 import org.infinity.resource.cre.editor.WeaponOverlayLayout;
 
 /**
- * Creature animation editor window. It installs bundled creature animations, rendered together with their weapons,
- * as new animation slots, and lists the animation slots of the open game together with the weapon overlay resources
+ * Creature animation editor window. It installs bundled weapon animations, which reuse the creature art of an existing
+ * animation slot, as new animation slots, and lists the animation slots of the open game together with the weapon overlay resources
  * that the game engine requests for them.
  */
 public class CreatureAnimationEditor extends ChildFrame {
@@ -144,9 +144,7 @@ public class CreatureAnimationEditor extends ChildFrame {
     packList.setVisibleRowCount(3);
 
     final boolean supported = EditorSupport.isSupported();
-    final int freeId = supported ? EditorSupport.findFreeSlot(AnimationExporter.FIRST_FREE_ID,
-        AnimationExporter.LAST_ID) : -1;
-    final JTextField idField = new JTextField(freeId >= 0 ? String.format("0x%04X", freeId) : "", 8);
+    final JTextField idField = new JTextField("", 8);
     final JTextField prefixField = new JTextField(AnimationExporter.DEFAULT_PREFIX, 3);
     final JTextArea info = new JTextArea(12, 40);
     info.setEditable(false);
@@ -162,8 +160,9 @@ public class CreatureAnimationEditor extends ChildFrame {
       } else if (!supported) {
         info.setText("The open game is not supported.");
       } else if (pack == null) {
-        info.setText("Select an animation. It is installed as a new animation slot with its own resources, no existing"
-            + " animation of the game is changed.\n\nThe first two characters of the resource names are reserved for"
+        info.setText("Select an animation. It reuses the creature art of an existing animation slot of the open game"
+            + " and adds weapons that slot does not have. It is installed as a new animation slot with its own"
+            + " resources, no existing animation of the game is changed.\n\nThe first two characters of the resource names are reserved for"
             + " your unique modder prefix. Replace the default '" + AnimationExporter.DEFAULT_PREFIX + "'.");
       } else {
         info.setText(describe(pack, idField.getText(), prefixField.getText(), installButton));
@@ -172,6 +171,12 @@ public class CreatureAnimationEditor extends ChildFrame {
     };
     packList.addListSelectionListener(e -> {
       if (!e.getValueIsAdjusting()) {
+        final AnimationPack selected = packList.getSelectedValue();
+        if (selected != null && supported) {
+          final int freeId = EditorSupport.findFreeSlot(AnimationExporter.getFirstId(selected),
+              AnimationExporter.getLastId(selected));
+          idField.setText(freeId >= 0 ? String.format("0x%04X", freeId) : "");
+        }
         update.run();
       }
     });
@@ -215,7 +220,7 @@ public class CreatureAnimationEditor extends ChildFrame {
   /** Returns the description of an installation, and enables the button if it can be done. */
   private static String describe(AnimationPack pack, String idText, String prefix, JButton installButton) {
     final StringBuilder sb = new StringBuilder();
-    sb.append(pack.getName()).append("\nWeapons: ");
+    sb.append(pack.getName()).append(String.format("\nBase animation: 0x%04X\nWeapons: ", pack.getBaseId()));
     pack.getWeapons().forEach(w -> sb.append(w.getDefinition().getName()).append(" (item animation code ")
         .append(w.getCode()).append(")  "));
     sb.append("\n\nThe first two characters of the resource names are reserved for your unique modder prefix.\n\n");
@@ -223,7 +228,8 @@ public class CreatureAnimationEditor extends ChildFrame {
     try {
       id = Integer.decode(idText.trim());
     } catch (NumberFormatException e) {
-      return sb.append("The animation id must be a number, e.g. 0x8300.").toString();
+      return sb.append(String.format("The animation id must be a number, e.g. 0x%04X.", AnimationExporter.getFirstId(pack)))
+          .toString();
     }
     final List<Path> folders = Profile.getOverrideFolders(false);
     if (folders.isEmpty()) {
