@@ -148,6 +148,8 @@ public class CreatureAnimationEditor extends ChildFrame {
     final JTextField prefixField = new JTextField(AnimationExporter.DEFAULT_PREFIX, 3);
     final JTextArea info = new JTextArea(12, 40);
     info.setEditable(false);
+    info.setLineWrap(true);
+    info.setWrapStyleWord(true);
     final JButton installButton = new JButton("Install animation...");
     installButton.setEnabled(false);
     final String loadError = error;
