@@ -70,16 +70,7 @@ public final class WeaponOverlayLayout {
      * @throws IllegalStateException if the creature BAM is not available in the open game or not a legacy BAM.
      */
     public int[] getBaseCycleFrameCounts() {
-      final ResourceEntry entry = ResourceFactory.getResourceEntry(baseResource);
-      final BamV1Decoder.BamV1Control control = entry != null ? SpriteUtils.loadBamController(entry) : null;
-      if (control == null) {
-        throw new IllegalStateException("Creature BAM is not available: " + baseResource);
-      }
-      final int[] retVal = new int[control.cycleCount()];
-      for (int i = 0; i < retVal.length; i++) {
-        retVal[i] = control.cycleFrameCount(i);
-      }
-      return retVal;
+      return getCycleFrameCounts(baseResource);
     }
 
     @Override
@@ -103,6 +94,25 @@ public final class WeaponOverlayLayout {
     public String toString() {
       return overlayResource + " (for " + baseResource + ")";
     }
+  }
+
+  /**
+   * Returns the number of frames of each cycle of a legacy BAM resource of the open game, in cycle order.
+   *
+   * @param bamName the resource name of the BAM, e.g. {@code MGNLG1.BAM}.
+   * @throws IllegalStateException if the BAM is not available in the open game or not a legacy BAM.
+   */
+  public static int[] getCycleFrameCounts(String bamName) {
+    final ResourceEntry entry = ResourceFactory.getResourceEntry(bamName);
+    final BamV1Decoder.BamV1Control control = entry != null ? SpriteUtils.loadBamController(entry) : null;
+    if (control == null) {
+      throw new IllegalStateException("Creature BAM is not available: " + bamName);
+    }
+    final int[] retVal = new int[control.cycleCount()];
+    for (int i = 0; i < retVal.length; i++) {
+      retVal[i] = control.cycleFrameCount(i);
+    }
+    return retVal;
   }
 
   /** Returns whether overlay layouts can be resolved for the animation slot of the specified decoder. */
