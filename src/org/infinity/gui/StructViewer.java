@@ -31,6 +31,7 @@ import java.awt.print.PrinterException;
 import java.awt.print.PrinterJob;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -86,6 +87,8 @@ import org.infinity.datatype.UnknownBinary;
 import org.infinity.datatype.UnknownDecimal;
 import org.infinity.datatype.UnsignDecNumber;
 import org.infinity.datatype.UnsignHexNumber;
+import org.infinity.gui.bulkedit.BulkEditDialog;
+import org.infinity.gui.bulkedit.BulkEditModel;
 import org.infinity.gui.menu.BrowserMenuBar;
 import org.infinity.gui.menu.ViewMode;
 import org.infinity.icon.Icons;
@@ -147,6 +150,7 @@ public final class StructViewer extends JPanel implements ListSelectionListener,
   public static final String CMD_APPLY_TO_ALL = "ApplyToAllRemovables";
   public static final String CMD_APPLY_TO_NON_EMPTY = "ApplyToNonEmptyRemovables";
   public static final String CMD_APPLY_TO_EMPTY = "ApplyToEmptyRemovables";
+  public static final String CMD_BULK_EDIT = "BulkEdit";
   public static final String CMD_ADD_ADV_SEARCH = "AddAdvSearch";
   public static final String CMD_SHOW_IN_TREE = "ShowInTree";
   public static final String CMD_SHOWVIEWER = "ShowView";
@@ -186,6 +190,7 @@ public final class StructViewer extends JPanel implements ListSelectionListener,
   private final JMenuItem miApplyToAllRemovables = createMenuItem(CMD_APPLY_TO_ALL, "Apply value to all substructures", Icons.ICON_COPY_16.getIcon(), this);
   private final JMenuItem miApplyToNonEmptyRemovables = createMenuItem(CMD_APPLY_TO_NON_EMPTY, "Apply value to non-empty/zero substructures", Icons.ICON_COPY_16.getIcon(), this);
   private final JMenuItem miApplyToEmptyRemovables = createMenuItem(CMD_APPLY_TO_EMPTY, "Apply value to empty/zero substructures", Icons.ICON_COPY_16.getIcon(), this);
+  private final JMenuItem miBulkEdit = createMenuItem(CMD_BULK_EDIT, "Bulk edit...", Icons.ICON_EDIT_16.getIcon(), this);
   private final JMenuItem miAddToAdvSearch = createMenuItem(CMD_ADD_ADV_SEARCH, "Add to Advanced Search", Icons.ICON_FIND_16.getIcon(), this);
   private final JMenuItem miGotoOffset = createMenuItem(CMD_GOTO_OFFSET, "Go to offset", null, this);
   private final JMenuItem miShowInTree = createMenuItem(CMD_SHOW_IN_TREE, "Show in tree", Icons.ICON_SELECT_IN_TREE_16.getIcon(), this);
@@ -327,6 +332,7 @@ public final class StructViewer extends JPanel implements ListSelectionListener,
     popupmenu.add(miApplyToAllRemovables);
     popupmenu.add(miApplyToNonEmptyRemovables);
     popupmenu.add(miApplyToEmptyRemovables);
+    popupmenu.add(miBulkEdit);
     popupmenu.addSeparator();
     popupmenu.add(miAddToAdvSearch);
     popupmenu.add(miGotoOffset);
@@ -358,6 +364,7 @@ public final class StructViewer extends JPanel implements ListSelectionListener,
     miApplyToAllRemovables.setEnabled(false);
     miApplyToNonEmptyRemovables.setEnabled(false);
     miApplyToEmptyRemovables.setEnabled(false);
+    miBulkEdit.setEnabled(false);
     miAddToAdvSearch.setEnabled(false);
     miGotoOffset.setEnabled(false);
     miShowInTree.setEnabled(false);
@@ -702,6 +709,8 @@ public final class StructViewer extends JPanel implements ListSelectionListener,
       applyToAllRemovables((StructEntry) table.getValueAt(min, 1), true, true);
     } else if (CMD_APPLY_TO_EMPTY.equals(cmd)) {
       applyToAllRemovables((StructEntry) table.getValueAt(min, 1), true, false);
+    } else if (CMD_BULK_EDIT.equals(cmd)) {
+      bulkEdit();
     } else if (CMD_ADD_ADV_SEARCH.equals(cmd)) {
       addToAdvancedSearch((StructEntry) table.getValueAt(min, 1));
     } else if (CMD_SHOW_IN_TREE.equals(cmd)) {
@@ -782,6 +791,7 @@ public final class StructViewer extends JPanel implements ListSelectionListener,
     }
     considerMenuEnabled();
     updateMoveButtons();
+    miBulkEdit.setEnabled(getBulkEditSelection() != null);
     ListSelectionModel lsm = (ListSelectionModel) event.getSource();
     if (lsm.isSelectionEmpty() || lsm.getMaxSelectionIndex() != lsm.getMinSelectionIndex()) {
       tatext.setText("");
@@ -916,6 +926,44 @@ public final class StructViewer extends JPanel implements ListSelectionListener,
         cards.show(lowerpanel, CARD_TEXT);
       }
     }
+  }
+
+  /**
+   * Returns the selected structures if bulk edit is applicable to the current selection (two or more structures of the
+   * same type), {@code null} otherwise.
+   */
+  private List<AbstractStruct> getBulkEditSelection() {
+    final int[] rows = table.getSelectedRows();
+    if (rows.length < 2) {
+      return null;
+    }
+    final List<StructEntry> selected = new ArrayList<>();
+    for (final int row : rows) {
+      selected.add((StructEntry) table.getModel().getValueAt(row, 1));
+    }
+    if (!BulkEditModel.canBulkEdit(selected)) {
+      return null;
+    }
+    final List<AbstractStruct> retVal = new ArrayList<>();
+    for (final StructEntry entry : selected) {
+      retVal.add((AbstractStruct) entry);
+    }
+    return retVal;
+  }
+
+  /** Opens the bulk edit dialog for the selected structures. */
+  private void bulkEdit() {
+    final List<AbstractStruct> selected = getBulkEditSelection();
+    if (selected == null) {
+      return;
+    }
+    final BulkEditModel model = new BulkEditModel(struct, selected);
+    if (!model.hasEditableFields()) {
+      JOptionPane.showMessageDialog(getTopLevelAncestor(), "The selected structures have no editable fields in common.",
+          "Information", JOptionPane.INFORMATION_MESSAGE);
+      return;
+    }
+    new BulkEditDialog(SwingUtilities.getWindowAncestor(this), model).setVisible(true);
   }
 
   private void updateMoveButtons() {
