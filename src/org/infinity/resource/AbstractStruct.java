@@ -659,6 +659,9 @@ public abstract class AbstractStruct extends AbstractTableModel
       addedEntry.setOffset(prev.getOffset() + prev.getSize());
     } else if (offsetmap.containsKey(addedEntry.getClass())) {
       addedEntry.setOffset(offsetmap.get(addedEntry.getClass()).getValue() + extraoffset);
+    } else if (index < fields.size() && fields.get(index).getClass() == addedEntry.getClass()) {
+      // Inserting in front of an existing entry of the same type: take its position
+      addedEntry.setOffset(fields.get(index).getOffset());
     } else if (index == 0 && !fields.isEmpty()) {
       final StructEntry next = fields.get(0);
       addedEntry.setOffset(next.getOffset());
