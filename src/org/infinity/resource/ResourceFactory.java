@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.WritableByteChannel;
@@ -293,22 +294,48 @@ public final class ResourceFactory {
   public static Resource getResource(ResourceEntry entry, String forcedExtension) {
     Resource res = null;
     try {
-      Class<? extends Resource> cls = getResourceType(entry, forcedExtension);
-      if (cls != null) {
-        Constructor<? extends Resource> con = cls.getConstructor(ResourceEntry.class);
-        res = con.newInstance(entry);
-      }
+      res = createResource(entry, forcedExtension);
     } catch (Exception e) {
-      if (NearInfinity.getInstance() != null && !BrowserMenuBar.getInstance().getOptions().ignoreReadErrors()) {
-        JOptionPane.showMessageDialog(NearInfinity.getInstance(), "Error reading " + entry + '\n' + e.getMessage(),
-            "Error", JOptionPane.ERROR_MESSAGE);
-      } else {
-        final String msg = String.format("Error reading %s @ %s - %s", entry, entry.getActualPath(), e);
-        NearInfinity.getInstance().getStatusBar().setMessage(msg);
+      // No GUI is available in command-line mode; report the original failure through the logger only.
+      final NearInfinity app = NearInfinity.getInstance();
+      if (app != null) {
+        if (!BrowserMenuBar.getInstance().getOptions().ignoreReadErrors()) {
+          JOptionPane.showMessageDialog(app, "Error reading " + entry + '\n' + e.getMessage(), "Error",
+              JOptionPane.ERROR_MESSAGE);
+        } else {
+          final String msg = String.format("Error reading %s @ %s - %s", entry, entry.getActualPath(), e);
+          app.getStatusBar().setMessage(msg);
+        }
       }
       Logger.error(e, "Error reading {}", entry);
     }
     return res;
+  }
+
+  /**
+   * Creates the {@link Resource} instance for the specified entry and propagates any parsing failure to the caller.
+   * Unlike {@link #getResource(ResourceEntry, String)}, no GUI dialog or status message is shown.
+   *
+   * @param entry The {@code ResourceEntry} of the resource.
+   * @param forcedExtension Optional extension that overrides the detected resource type. May be {@code null}.
+   * @return The resource instance, or {@code null} if no resource type could be determined for the entry.
+   * @throws Exception if the resource could not be parsed. The cause reported by the resource constructor is the
+   *           thrown exception itself.
+   */
+  public static Resource createResource(ResourceEntry entry, String forcedExtension) throws Exception {
+    Class<? extends Resource> cls = getResourceType(entry, forcedExtension);
+    if (cls == null) {
+      return null;
+    }
+    Constructor<? extends Resource> con = cls.getConstructor(ResourceEntry.class);
+    try {
+      return con.newInstance(entry);
+    } catch (InvocationTargetException e) {
+      if (e.getCause() instanceof Exception) {
+        throw (Exception) e.getCause();
+      }
+      throw e;
+    }
   }
 
   /**
