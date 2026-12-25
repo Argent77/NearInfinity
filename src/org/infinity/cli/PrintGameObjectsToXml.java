@@ -131,7 +131,12 @@ public final class PrintGameObjectsToXml implements CommandLineTool {
       }
     }
     for (ResourceEntry entry : resources) {
-      Resource resource = ResourceFactory.getResource(entry);
+      Resource resource;
+      try {
+        resource = ResourceFactory.createResource(entry, null);
+      } catch (Exception e) {
+        throw new IOException("Unable to parse resource " + entry.getResourceName() + ": " + e.getMessage(), e);
+      }
       if (resource == null) {
         throw new IOException("Unable to parse resource: " + entry.getResourceName());
       }

@@ -83,6 +83,9 @@ import org.infinity.util.io.StreamUtils;
  */
 public final class SplResource extends AbstractStruct
     implements Resource, HasChildStructs, HasViewerTabs, UpdateListener, ActionListener {
+  /** Size in bytes of a spell ability header (see {@link Ability#read}). */
+  private static final int ABILITY_SIZE = 40;
+
   // SPL-specific field labels
   public static final String SPL_NAME                             = "Spell name";
   public static final String SPL_NAME_IDENTIFIED                  = ItmResource.ITM_NAME_IDENTIFIED + SUFFIX_UNUSED;
@@ -400,6 +403,7 @@ public final class SplResource extends AbstractStruct
     offset = abilOffset.getValue();
     Ability[] abilities = new Ability[abilCount.getValue()];
     for (int i = 0; i < abilities.length; i++) {
+      checkRange(buffer, offset, ABILITY_SIZE, String.format("Ability %d header", i));
       abilities[i] = new Ability(this, buffer, offset, i);
       addField(abilities[i]);
       offset = abilities[i].getEndOffset();
@@ -409,20 +413,38 @@ public final class SplResource extends AbstractStruct
     final int effectSize = (new Effect()).getSize();
     offset = globalOffset.getValue() + effectSize * globalIndex.getValue();
     for (int i = 0; i < globalCount.getValue(); i++) {
+      checkRange(buffer, offset, effectSize, String.format("Global effect %d", i));
       Effect eff = new Effect(this, buffer, offset, i);
       offset = eff.getEndOffset();
       addField(eff);
     }
     endOffset = Math.max(endOffset, offset);
 
-    for (final Ability ability : abilities) {
+    for (int i = 0; i < abilities.length; i++) {
+      final Ability ability = abilities[i];
       final IsNumeric abilIndex = (IsNumeric) ability.getAttribute(Ability.ABILITY_FIRST_EFFECT_INDEX);
+      final IsNumeric abilEffects = (IsNumeric) ability.getAttribute(Ability.ABILITY_NUM_EFFECTS);
       offset = globalOffset.getValue() + effectSize * abilIndex.getValue();
+      checkRange(buffer, offset, effectSize * abilEffects.getValue(),
+          String.format("Ability %d effects (count %d, first index %d)", i, abilEffects.getValue(),
+              abilIndex.getValue()));
       offset = ability.readEffects(buffer, offset);
       endOffset = Math.max(endOffset, offset);
     }
 
     return endOffset;
+  }
+
+  /**
+   * Verifies that a structure of the given length starting at {@code offset} lies completely inside the resource data.
+   *
+   * @throws Exception if the structure extends beyond the end of the data.
+   */
+  private static void checkRange(ByteBuffer buffer, int offset, int length, String description) throws Exception {
+    if (offset < 0 || length < 0 || (long) offset + length > buffer.limit()) {
+      throw new Exception(String.format("%s at offset 0x%X, size %d, exceeds the resource size of %d bytes",
+          description, offset, length, buffer.limit()));
+    }
   }
 
   private void incAbilityEffects(StructEntry child, AddRemovable datatype, int value) {
