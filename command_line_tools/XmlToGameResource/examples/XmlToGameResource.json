@@ -1,0 +1,20 @@
+{
+  "game": "C:/Games/BaldursGate2/chitin.key",
+  "weidu": "C:/Games/BaldursGate2/weidu.exe",
+  "skipFlagChecks": [
+    "0x0000006E",
+    "Flags"
+  ],
+  "conversions": [
+    {
+      "input": "xml/TB_CL017.SPL.xml",
+      "output": "build/game-resources/TB_CL017.SPL",
+      "overwrite": true
+    },
+    {
+      "input": "xml/sw1h01.itm.xml",
+      "output": "build/game-resources/sw1h01.itm",
+      "overwrite": false
+    }
+  ]
+}
