@@ -71,8 +71,9 @@ The exporter writes some values in a form that is not byte-for-byte the stored f
 conversions:
 
 - An empty resource reference is written as `None` and converted back to zero bytes.
-- A resource reference is written with its extension (for example `BARDSONG.SPL`). When the name does not fit its
-  field, the extension is removed before writing.
+- A resource reference is written with its extension (for example `BARDSONG.SPL`). The extension is always removed
+  before writing, so `1-4.ITM` is stored as `1-4`. A text field whose value happens to end in a three-character
+  extension is changed the same way.
 - The exporter writes resource references in upper case, so a reference stored as `bardsong` in the binary comes back
   as `BARDSONG`. Such differences are letter-case only. Other differences are not expected.
 

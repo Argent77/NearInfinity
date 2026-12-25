@@ -313,8 +313,8 @@ public final class XmlToGameResource implements CommandLineTool {
       return new byte[leaf.size];
     }
     // Resource references are exported with their extension (e.g. BARDSONG.SPL), but binary fields hold the name only.
-    // The extension is dropped when the name does not fit into the field.
-    if (stored.length() > leaf.size && EXTENSION.matcher(stored).matches()) {
+    // The extension is always dropped.
+    if (EXTENSION.matcher(stored).matches()) {
       stored = stored.substring(0, stored.lastIndexOf('.'));
     }
     byte[] bytes = stored.getBytes(StandardCharsets.ISO_8859_1);
