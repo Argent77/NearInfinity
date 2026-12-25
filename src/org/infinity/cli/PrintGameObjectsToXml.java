@@ -362,7 +362,7 @@ public final class PrintGameObjectsToXml implements CommandLineTool {
         || (c >= 0x0e && c <= 0x1f) || (c >= 0x7f && c <= 0x84) || (c >= 0x86 && c <= 0x9f);
   }
 
-  private static String xmlName(String name) {
+  static String xmlName(String name) {
     if (name == null || name.isEmpty()) {
       return "Field";
     }
