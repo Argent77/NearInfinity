@@ -43,6 +43,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import javax.swing.table.DefaultTableModel;
 
+import org.infinity.datatype.Flag;
 import org.infinity.gui.StructViewer;
 import org.infinity.gui.bulkedit.BulkEditModel.Change;
 import org.infinity.gui.bulkedit.BulkEditModel.Field;
@@ -176,18 +177,28 @@ public final class BulkEditDialog extends JDialog {
   /** Opens the datatype's own editor (bitmap list, color picker, resource list...) to set the value of a field. */
   private void openEditor(Field field, RowControls rc) {
     final JDialog dlg = new JDialog(this, "Set value - " + field.getName(), Dialog.ModalityType.APPLICATION_MODAL);
+    final Runnable commit = () -> {
+      if (model.commitEditor(field)) {
+        dlg.dispose();
+      } else {
+        JOptionPane.showMessageDialog(dlg, "Select a value first.", "Bulk edit", JOptionPane.WARNING_MESSAGE);
+      }
+    };
     final ActionListener listener = e -> {
       if (StructViewer.UPDATE_VALUE.equals(e.getActionCommand())) {
-        if (model.commitEditor(field)) {
-          dlg.dispose();
-        } else {
-          JOptionPane.showMessageDialog(dlg, "Select a value first.", "Bulk edit", JOptionPane.WARNING_MESSAGE);
+        // the check boxes of a flag field (and its Select all/none buttons) must not close the dialog:
+        // the value is committed with the OK button
+        if (!(e.getSource() instanceof JCheckBox || e.getSource() instanceof Flag)) {
+          commit.run();
         }
       }
     };
+    final JButton okButton = new JButton("OK", Icons.ICON_CHECK_16.getIcon());
+    okButton.addActionListener(e -> commit.run());
     final JButton cancelButton = new JButton("Cancel", Icons.ICON_CHECK_NOT_16.getIcon());
     cancelButton.addActionListener(e -> dlg.dispose());
     final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
+    buttons.add(okButton);
     buttons.add(cancelButton);
 
     final JPanel panel = new JPanel(new BorderLayout());
