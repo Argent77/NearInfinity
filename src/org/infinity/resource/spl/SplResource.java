@@ -526,6 +526,8 @@ public final class SplResource extends AbstractStruct
         final Ability prevAbil = abilityList.get(abilitiesCount - 1);
         try {
           final Ability newAbil = (Ability)prevAbil.clone();
+          // applyBytes() locates effect fields by offset, which clone() leaves inconsistent
+          newAbil.realignStructOffsets();
           abilityList.add(newAbil);
         } catch (CloneNotSupportedException e) {
           throw new Exception("Could not create spell ability #" + abilitiesCount);
